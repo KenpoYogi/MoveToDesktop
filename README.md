@@ -55,6 +55,7 @@ Changelog
 * Windows 11 24H2 and later (tested on 26H2, build 26300)
 * MoveToDesktop no longer copies its runners and hook into `%TEMP%`. It runs them from its own folder, so they can't be swapped by other programs while it runs as administrator.
 * Fix apps hanging when they exit after the menu was used
+* A hotkey that another program already uses no longer stops MoveToDesktop: it shows a warning and keeps running
 * Warn before installing the administrator startup task outside `C:\Program Files`
 * The settings window shows the default hotkeys and the "Create new desktops on move" default correctly
 * Builds with Visual Studio 2026; new build.ps1

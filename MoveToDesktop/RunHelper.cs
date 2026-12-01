@@ -111,6 +111,9 @@ namespace MoveToDesktop
 					foreach (var process in Process.GetProcessesByName(runner.ProcessName))
 					{
 						process.Kill();
+						// Wait, so a runner started right after this doesn't find the old one's
+						// mutex or hotkeys still taken.
+						process.WaitForExit(5000);
 					}
 				}
 				catch

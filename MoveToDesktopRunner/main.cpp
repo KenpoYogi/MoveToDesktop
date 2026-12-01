@@ -78,6 +78,42 @@ BOOL GetHotKey(PTCHAR setting, SIZE_T size, PINT modifiers, PINT keycode)
 	return *keycode != 0;
 }
 
+#ifndef _WIN64
+static void AppendHotKeyError(char *buffer, size_t size, const char *action, const char *keys, DWORD error)
+{
+	char line[MAX_HOTKEY_SIZE + 128];
+	if (error == ERROR_HOTKEY_ALREADY_REGISTERED)
+		sprintf_s(line, sizeof(line), "- %s (%s) is already used by another program.\n", action, keys);
+	else
+		sprintf_s(line, sizeof(line), "- %s (%s) could not be registered (error %lu).\n", action, keys, error);
+	strcat_s(buffer, size, line);
+}
+
+static DWORD WINAPI HotKeyWarningThread(LPVOID text)
+{
+	MessageBox(NULL, (LPCSTR)text, TITLE, MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
+	free(text);
+	return 0;
+}
+
+// Shown on its own thread so the hotkey that did register keeps working meanwhile.
+static void ShowHotKeyWarning(const char *errors)
+{
+	char message[1024];
+	sprintf_s(message, sizeof(message),
+		"MoveToDesktop can't use these hotkeys:\n\n%s\n"
+		"Everything else works as usual, including the Move To menu when you right-click a title bar.\n\n"
+		"To use the hotkeys, choose other keys under Hotkey Left / Hotkey Right in the MoveToDesktop settings "
+		"window and click Apply.", errors);
+	char *text = _strdup(message);
+	HANDLE thread = (text != NULL) ? CreateThread(NULL, 0, HotKeyWarningThread, text, 0, NULL) : NULL;
+	if (thread != NULL)
+		CloseHandle(thread);
+	else
+		free(text);
+}
+#endif
+
 INT WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, INT cmdShow)
 {
 
@@ -190,30 +226,33 @@ INT WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, IN
 					INT MoveRightKeyCode = 0;
 					bGotLeftHotKey = GetHotKey(MoveLeftKey, MoveLeftKeySize, &MoveLeftKeyModifiers, &MoveLeftKeyCode);
 					bGotRightHotKey = GetHotKey(MoveRightKey, MoveRightKeySize, &MoveRightKeyModifiers, &MoveRightKeyCode);
-										
+
+					// A hotkey that can't be registered (usually because another program already
+					// uses it) is not fatal: the hooks don't depend on it, so keep running.
+					char hotKeyErrors[1024] = "";
 					if (bGotLeftHotKey)
 					{
 						Log("Ini: MoveLeft Modifiers=%d, Key=%d", MoveLeftKeyModifiers, MoveLeftKeyCode);
 						if (!RegisterHotKey(NULL, MOVETOMENU_LEFT, MoveLeftKeyModifiers| MOD_NOREPEAT, MoveLeftKeyCode))
 						{
-							error = GetLastError();
-							char buffer[128] = "";
-							sprintf_s(buffer, sizeof(buffer), "Error on Registering Left-HotKey (%s)!\nErrorCode: %d", MoveLeftKey, error);
-							throw buffer;
+							AppendHotKeyError(hotKeyErrors, sizeof(hotKeyErrors), "Move left", MoveLeftKey, GetLastError());
+							bGotLeftHotKey = FALSE;
 						}
 					}
 
-					
 					if (bGotRightHotKey)
 					{
 						Log("Ini: MoveRight Modifiers=%d, Key=%d", MoveRightKeyModifiers, MoveRightKeyCode);
 						if (!RegisterHotKey(NULL, MOVETOMENU_RIGHT, MoveRightKeyModifiers | MOD_NOREPEAT, MoveRightKeyCode))
 						{
-							error = GetLastError();
-							char buffer[128] = "";
-							sprintf_s(buffer, sizeof(buffer), "Error on Registering Right-HotKey (%s)!\nErrorCode: %d", MoveRightKey, error);
-							throw buffer;
+							AppendHotKeyError(hotKeyErrors, sizeof(hotKeyErrors), "Move right", MoveRightKey, GetLastError());
+							bGotRightHotKey = FALSE;
 						}
+					}
+
+					if (hotKeyErrors[0] != '\0')
+					{
+						ShowHotKeyWarning(hotKeyErrors);
 					}
 				#endif
 
