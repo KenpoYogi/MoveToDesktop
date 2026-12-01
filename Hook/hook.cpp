@@ -104,17 +104,6 @@ BOOL InitCom()
 	return TRUE;
 }
 
-VOID FreeCom()
-{
-	if (ComStatus == COMSTATUS_INITIALIZED)
-	{
-		pDesktopManager->Release();
-		pDesktopManagerInternal->Release();
-		pServiceProvider->Release();
-		ComStatus = COMSTATUS_UNINITIALIZED;
-	}
-}
-
 VOID ReadIni()
 {
 	if (bReadIni == true)
@@ -668,9 +657,8 @@ BOOL WINAPI DllMain(HINSTANCE handle, DWORD dwReason, LPVOID reserved)
 	{
 		ReadIni();
 	}
-	else if (dwReason == DLL_PROCESS_DETACH)
-	{
-		FreeCom();
-	}
+	// No COM cleanup on DLL_PROCESS_DETACH: releasing the shell proxies is a
+	// cross-process call, and making it under the loader lock or during process
+	// exit can hang the host application. COM cleans them up when the process ends.
 	return TRUE;
 }
