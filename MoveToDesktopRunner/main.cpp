@@ -72,6 +72,36 @@ static void WakeAllThreads()
 	CloseHandle(snapshot);
 }
 
+// The hook DLL inside other programs checks for this window to tell whether the runner still runs,
+// and removes its hooks from a program once the window is gone.
+static HWND CreateRunnerWindow(HINSTANCE instance)
+{
+	WNDCLASSA wc = {};
+	wc.lpfnWndProc = DefWindowProcA;
+	wc.hInstance = instance;
+	wc.lpszClassName = RUNNER_WINDOW_CLASS;
+	RegisterClassA(&wc);
+	return CreateWindowExA(0, RUNNER_WINDOW_CLASS, TITLE, 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, instance, NULL);
+}
+
+// The hook adds itself to a program's thread when one of the thread's windows is activated or gets a
+// system command. The window in front may have had neither since MoveToDesktop started. To wake its
+// thread, send it the command of the "Move To" submenu itself, which does nothing: the window passes it
+// to DefWindowProc, which calls the hook.
+static void WakeThreadOf(HWND hwnd)
+{
+	PostMessage(hwnd, WM_SYSCOMMAND, MOVETOMENU_ID, 0);
+}
+
+// For the hotkeys. Posted messages arrive in order, so the hook is in place when the command arrives.
+static void PostCommandToForegroundWindow(WPARAM command)
+{
+	HWND hwnd = GetForegroundWindow();
+	Log("Sending %X to %X", command, hwnd);
+	WakeThreadOf(hwnd);
+	PostMessage(hwnd, WM_SYSCOMMAND, command, 0);
+}
+
 // Message for a failed SetWindowsHookEx (static: it is thrown and shown after this frame is gone).
 // Error 126 there means Windows' table of hook DLLs is full: programs that can't exit or idle
 // still hold old entries. Restarting Windows clears it.
@@ -217,142 +247,129 @@ INT WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, IN
 		MessageBox(0, buffer, TITLE, MB_OK | MB_ICONERROR);
 		return error;
 	}
+	HWND runnerWindow = CreateRunnerWindow(instance);
+	if (runnerWindow == NULL)
+	{
+		error = GetLastError();
+		char buffer[128] = "";
+		sprintf_s(buffer, sizeof(buffer), "Could not create the runner window!\nErrorCode: %lu", error);
+		MessageBox(0, buffer, TITLE, MB_OK | MB_ICONERROR);
+		FreeLibrary(library);
+		return error;
+	}
 	try
 	{
-		HOOKPROC callWndProc;
-		HHOOK callWndHook;
+		HOOKPROC cbtProc;
+		HHOOK cbtHook;
 
-		if ((callWndProc = (HOOKPROC)GetProcAddress(library, "CallWndProc")) == NULL)
+		if ((cbtProc = (HOOKPROC)GetProcAddress(library, "CBTProc")) == NULL)
 		{
 			error = GetLastError();
-			throw "Could not find CallWndProc in hook!";
+			throw "Could not find CBTProc in hook!";
 		}
-		if ((callWndHook = SetWindowsHookExA(WH_CALLWNDPROC, callWndProc, library, 0)) == NULL)
+		if ((cbtHook = SetWindowsHookExA(WH_CBT, cbtProc, library, 0)) == NULL)
 		{
 			error = GetLastError();
-			throw HookError("WH_CALLWNDPROC", error);
+			throw HookError("WH_CBT", error);
 		}
+		// Other windows get the hook when they are activated (clicking a title bar activates it).
+		WakeThreadOf(GetForegroundWindow());
+
 		try
 		{
-			HOOKPROC getMsgProc;
-			HHOOK getMsgHook;
+			#ifndef _WIN64
+				BOOL bGotLeftHotKey = FALSE;
+				BOOL bGotRightHotKey = FALSE;
+				
+				TCHAR MoveLeftKey[MAX_HOTKEY_SIZE] = { 0 };
+				TCHAR MoveRightKey[MAX_HOTKEY_SIZE] = { 0 };
+				
+				INT MoveLeftKeySize = GetPrivateProfileString("HotKeys", "MoveLeft", "WIN+ALT+LEFT", MoveLeftKey, MAX_HOTKEY_SIZE, iniFile);
+				INT MoveRightKeySize = GetPrivateProfileString("HotKeys", "MoveRight", "WIN+ALT+RIGHT", MoveRightKey, MAX_HOTKEY_SIZE, iniFile);
+				INT MoveLeftKeyModifiers = 0;
+				INT MoveRightKeyModifiers = 0;
+				INT MoveLeftKeyCode = 0;
+				INT MoveRightKeyCode = 0;
+				bGotLeftHotKey = GetHotKey(MoveLeftKey, MoveLeftKeySize, &MoveLeftKeyModifiers, &MoveLeftKeyCode);
+				bGotRightHotKey = GetHotKey(MoveRightKey, MoveRightKeySize, &MoveRightKeyModifiers, &MoveRightKeyCode);
 
-			if ((getMsgProc = (HOOKPROC)GetProcAddress(library, "GetMsgProc")) == NULL)
-			{
-				error = GetLastError();
-				throw "Could not find GetMsgProc in hook.dll!";
-			}
-			if ((getMsgHook = SetWindowsHookExA(WH_GETMESSAGE, getMsgProc, library, 0)) == NULL)
-			{
-				error = GetLastError();
-				throw HookError("WH_GETMESSAGE", error);
-			}
+				// A hotkey that can't be registered (usually because another program already
+				// uses it) is not fatal: the hooks don't depend on it, so keep running.
+				char hotKeyErrors[1024] = "";
+				if (bGotLeftHotKey)
+				{
+					Log("Ini: MoveLeft Modifiers=%d, Key=%d", MoveLeftKeyModifiers, MoveLeftKeyCode);
+					if (!RegisterHotKey(NULL, MOVETOMENU_LEFT, MoveLeftKeyModifiers| MOD_NOREPEAT, MoveLeftKeyCode))
+					{
+						AppendHotKeyError(hotKeyErrors, sizeof(hotKeyErrors), "Move left", MoveLeftKey, GetLastError());
+						bGotLeftHotKey = FALSE;
+					}
+				}
+
+				if (bGotRightHotKey)
+				{
+					Log("Ini: MoveRight Modifiers=%d, Key=%d", MoveRightKeyModifiers, MoveRightKeyCode);
+					if (!RegisterHotKey(NULL, MOVETOMENU_RIGHT, MoveRightKeyModifiers | MOD_NOREPEAT, MoveRightKeyCode))
+					{
+						AppendHotKeyError(hotKeyErrors, sizeof(hotKeyErrors), "Move right", MoveRightKey, GetLastError());
+						bGotRightHotKey = FALSE;
+					}
+				}
+
+				if (hotKeyErrors[0] != '\0')
+				{
+					ShowHotKeyWarning(hotKeyErrors);
+				}
+			#endif
 
 			try
 			{
-				#ifndef _WIN64
-					BOOL bGotLeftHotKey = FALSE;
-					BOOL bGotRightHotKey = FALSE;
-					
-					TCHAR MoveLeftKey[MAX_HOTKEY_SIZE] = { 0 };
-					TCHAR MoveRightKey[MAX_HOTKEY_SIZE] = { 0 };
-					
-					INT MoveLeftKeySize = GetPrivateProfileString("HotKeys", "MoveLeft", "WIN+ALT+LEFT", MoveLeftKey, MAX_HOTKEY_SIZE, iniFile);
-					INT MoveRightKeySize = GetPrivateProfileString("HotKeys", "MoveRight", "WIN+ALT+RIGHT", MoveRightKey, MAX_HOTKEY_SIZE, iniFile);
-					INT MoveLeftKeyModifiers = 0;
-					INT MoveRightKeyModifiers = 0;
-					INT MoveLeftKeyCode = 0;
-					INT MoveRightKeyCode = 0;
-					bGotLeftHotKey = GetHotKey(MoveLeftKey, MoveLeftKeySize, &MoveLeftKeyModifiers, &MoveLeftKeyCode);
-					bGotRightHotKey = GetHotKey(MoveRightKey, MoveRightKeySize, &MoveRightKeyModifiers, &MoveRightKeyCode);
+				MSG msg;
+				BOOL ret;
 
-					// A hotkey that can't be registered (usually because another program already
-					// uses it) is not fatal: the hooks don't depend on it, so keep running.
-					char hotKeyErrors[1024] = "";
-					if (bGotLeftHotKey)
-					{
-						Log("Ini: MoveLeft Modifiers=%d, Key=%d", MoveLeftKeyModifiers, MoveLeftKeyCode);
-						if (!RegisterHotKey(NULL, MOVETOMENU_LEFT, MoveLeftKeyModifiers| MOD_NOREPEAT, MoveLeftKeyCode))
-						{
-							AppendHotKeyError(hotKeyErrors, sizeof(hotKeyErrors), "Move left", MoveLeftKey, GetLastError());
-							bGotLeftHotKey = FALSE;
-						}
-					}
-
-					if (bGotRightHotKey)
-					{
-						Log("Ini: MoveRight Modifiers=%d, Key=%d", MoveRightKeyModifiers, MoveRightKeyCode);
-						if (!RegisterHotKey(NULL, MOVETOMENU_RIGHT, MoveRightKeyModifiers | MOD_NOREPEAT, MoveRightKeyCode))
-						{
-							AppendHotKeyError(hotKeyErrors, sizeof(hotKeyErrors), "Move right", MoveRightKey, GetLastError());
-							bGotRightHotKey = FALSE;
-						}
-					}
-
-					if (hotKeyErrors[0] != '\0')
-					{
-						ShowHotKeyWarning(hotKeyErrors);
-					}
-				#endif
-
-				try
+				// pump the messages until the end of the session
+				while ((ret = GetMessage(&msg, NULL, 0, 0)) != 0)
 				{
-					MSG msg;
-					BOOL ret;
-
-					// pump the messages until the end of the session
-					while ((ret = GetMessage(&msg, NULL, 0, 0)) != 0)
+					if (ret == -1)
 					{
-						if (ret == -1)
-						{
-							return GetLastError();
-						}
-						if (msg.message == WM_HOTKEY)
-						{
-							if (msg.wParam == MOVETOMENU_LEFT)
-							{
-								Log("Sending to %X: MOVETOMENU_LEFT", GetForegroundWindow());
-								PostMessage(GetForegroundWindow(), WM_SYSCOMMAND, MOVETOMENU_LEFT, 0);
-							}
-							else if (msg.wParam == MOVETOMENU_RIGHT)
-							{
-								Log("Sending to %X: MOVETOMENU_RIGHT", GetForegroundWindow());
-								PostMessage(GetForegroundWindow(), WM_SYSCOMMAND, MOVETOMENU_RIGHT, 0);
-							}
-						}
-						TranslateMessage(&msg);
-						DispatchMessage(&msg);
+						return GetLastError();
 					}
+					if (msg.message == WM_HOTKEY)
+					{
+						if (msg.wParam == MOVETOMENU_LEFT || msg.wParam == MOVETOMENU_RIGHT)
+						{
+							PostCommandToForegroundWindow(msg.wParam);
+						}
+					}
+					TranslateMessage(&msg);
+					DispatchMessage(&msg);
 				}
-				catch(char *buffer)
-				{
-					MessageBox(0, buffer, TITLE, MB_OK | MB_ICONERROR);
-				}
-				#ifndef _WIN64
-					if (bGotLeftHotKey)
-						UnregisterHotKey(NULL, MOVETOMENU_LEFT);
-					if (bGotRightHotKey)
-						UnregisterHotKey(NULL, MOVETOMENU_RIGHT);
-				#endif
 			}
-			catch (char *buffer)
+			catch(char *buffer)
 			{
 				MessageBox(0, buffer, TITLE, MB_OK | MB_ICONERROR);
 			}
-			UnhookWindowsHookEx(getMsgHook);
+			#ifndef _WIN64
+				if (bGotLeftHotKey)
+					UnregisterHotKey(NULL, MOVETOMENU_LEFT);
+				if (bGotRightHotKey)
+					UnregisterHotKey(NULL, MOVETOMENU_RIGHT);
+			#endif
 		}
 		catch (char *buffer)
 		{
 			MessageBox(0, buffer, TITLE, MB_OK | MB_ICONERROR);
 		}
-		UnhookWindowsHookEx(callWndHook);
+		UnhookWindowsHookEx(cbtHook);
 	}
 	catch (char *buffer)
 	{
 		MessageBox(0, buffer, TITLE, MB_OK | MB_ICONERROR);
 	}
 
-	// The hooks are gone; get the other programs to unload the hook DLL now.
+	// The global hook is gone. The hooks inside other programs remove themselves when they see that
+	// this window is gone; get the programs to handle a message now, so they unload the hook DLL.
+	DestroyWindow(runnerWindow);
 	WakeAllThreads();
 
 	FreeLibrary(library);

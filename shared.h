@@ -28,6 +28,14 @@
 #define INIFILE "%APPDATA%\\MoveToDesktop.ini"
 #define MAX_HOTKEY_SIZE 128
 
+// Class of the runner's hidden window. The hook DLL inside other programs looks for it to tell
+// whether its runner is still running.
+#ifdef _WIN64
+#define RUNNER_WINDOW_CLASS "MoveToDesktopRunner.x64"
+#else
+#define RUNNER_WINDOW_CLASS "MoveToDesktopRunner.x86"
+#endif
+
 #ifdef _DEBUG
 #define LOGFILE "%temp%\\MoveToDesktop.log"
 #include <stdarg.h>

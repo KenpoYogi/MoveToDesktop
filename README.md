@@ -62,15 +62,15 @@ flowchart LR
     apps32["32-bit apps<br/>with hook.x86.dll"]
     app -->|starts| x64
     app -->|starts| x86
-    x64 -->|global hook| apps64
-    x86 -->|global hook| apps32
+    x64 -->|hook| apps64
+    x86 -->|hook| apps32
 ```
 
-Each runner installs a global hook, so Windows loads the hook DLL into every app that has a window. Inside the app, the hook adds **Move To** to the window menu when the menu opens, and moves the window when you pick a desktop or press a hotkey. It uses Windows' internal virtual desktop interfaces for that. When MoveToDesktop exits, the runners remove their hooks and get the apps to unload the DLL.
+Each runner installs a global hook that Windows calls only for rare events, such as a window being activated. Windows then loads the hook DLL into that app, and the hook starts watching the messages of the thread that owns the window. It adds **Move To** to the window menu when the menu opens, and moves the window when you pick a desktop or press a hotkey, using Windows' internal virtual desktop interfaces. Other apps' messages aren't watched, so they aren't slowed down. When MoveToDesktop exits, the runners remove their hooks and get the apps to unload the DLL.
 
 Troubleshooting
 ===============
-**There's no Move To in an app's menu.** Apps that draw their own title bar may show their own menu; try <kbd>Alt</kbd>+<kbd>Space</kbd>. Apps that run as administrator need MoveToDesktop to run as administrator too (see [Installation](#installation)).
+**There's no Move To in an app's menu.** Apps that draw their own title bar may show their own menu; try <kbd>Alt</kbd>+<kbd>Space</kbd>. Apps that run as administrator need MoveToDesktop to run as administrator too (see [Installation](#installation)). Some apps, such as Firefox, refuse to load other programs' DLLs, so MoveToDesktop can't add its menu to them or move them with the hotkeys.
 
 **"Error on calling SetWindowsHookEx ... ErrorCode: 126" when MoveToDesktop starts.** Windows' list of hook DLLs is full, usually because other programs still hold old ones. Restart Windows.
 
@@ -98,6 +98,7 @@ Changelog
 =========
 1.7:
 * Windows 11 24H2 and later (tested on 26H2, build 26300)
+* Fix web browsers, File Explorer and other apps slowing down while MoveToDesktop runs. The hook used to see every message of every app, and in apps that refuse to load it (such as Firefox) or can't read it (sandboxed processes), Windows tried to load it again for each message. It now starts only for the windows you use.
 * MoveToDesktop no longer copies its runners and hook into `%TEMP%`. It runs them from its own folder, so they can't be swapped by other programs while it runs as administrator.
 * Fix apps hanging when they exit after the menu was used
 * Fix **Move To** doing nothing in some apps, such as File Explorer and Notepad

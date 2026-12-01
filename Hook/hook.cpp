@@ -40,6 +40,18 @@ enum EComStatus
 };
 
 int ComStatus = COMSTATUS_UNINITIALIZED;
+
+// How the hook reaches programs: the runner installs one global WH_CBT hook, which Windows calls
+// only for rare events (a window being activated, minimized, ...). When it runs inside a program,
+// it hooks the messages of that one thread (WH_CALLWNDPROC and WH_GETMESSAGE). Global message hooks
+// would be called for every message of every program, and in programs that refuse to load this DLL
+// (Firefox, sandboxed processes) Windows tries to load it again for every single message, which
+// slowed those programs down to a crawl.
+HINSTANCE hInstance = NULL;
+__declspec(thread) HHOOK hThreadCallWndHook = NULL; // this DLL's hooks on the current thread
+__declspec(thread) HHOOK hThreadGetMsgHook = NULL;
+HWND hRunnerWindow = NULL; // the runner's window when it was last seen
+
 #define COMMAND_TIMEOUT 500 // Blocks Command below this timeout
 bool bAddedMenu = false;
 bool bReadIni = false;
@@ -573,10 +585,80 @@ static BOOL IsMoveToDesktopCommand(WPARAM command)
 		command == MOVETOMENU_LEFT || command == MOVETOMENU_RIGHT;
 }
 
+// Whether the runner that installed this DLL is still running. IsWindow is cheap; the search only
+// runs when the window last seen is gone.
+static BOOL IsRunnerRunning()
+{
+	HWND hwnd = hRunnerWindow;
+	if (hwnd != NULL && IsWindow(hwnd))
+		return TRUE;
+	hwnd = FindWindowExA(HWND_MESSAGE, NULL, RUNNER_WINDOW_CLASS, NULL);
+	hRunnerWindow = hwnd;
+	return hwnd != NULL;
+}
+
+static void UnhookThread()
+{
+	if (hThreadGetMsgHook != NULL)
+	{
+		UnhookWindowsHookEx(hThreadGetMsgHook);
+		hThreadGetMsgHook = NULL;
+	}
+	if (hThreadCallWndHook != NULL)
+	{
+		UnhookWindowsHookEx(hThreadCallWndHook);
+		hThreadCallWndHook = NULL;
+	}
+	// Windows unloads the DLL from a program when one of its threads next handles a message.
+	PostThreadMessage(GetCurrentThreadId(), WM_NULL, 0, 0);
+}
+
+LRESULT CALLBACK CallWndProc(INT code, WPARAM wParam, LPARAM lParam);
+LRESULT CALLBACK GetMsgProc(INT code, WPARAM wParam, LPARAM lParam);
+
+// Hooks the messages of the current thread, unless they are hooked already. The hooks name this
+// DLL as their module, which keeps it loaded while they exist, even after the runner has gone.
+static void HookThread()
+{
+	if (hThreadCallWndHook != NULL || !IsRunnerRunning())
+		return;
+	DWORD runnerProcess = 0;
+	GetWindowThreadProcessId(hRunnerWindow, &runnerProcess);
+	if (runnerProcess == GetCurrentProcessId())
+		return;
+	DWORD thread = GetCurrentThreadId();
+	hThreadCallWndHook = SetWindowsHookEx(WH_CALLWNDPROC, CallWndProc, hInstance, thread);
+	hThreadGetMsgHook = SetWindowsHookEx(WH_GETMESSAGE, GetMsgProc, hInstance, thread);
+	Log("Hooked thread %d: %p %p", thread, hThreadCallWndHook, hThreadGetMsgHook);
+	if (hThreadCallWndHook == NULL || hThreadGetMsgHook == NULL)
+	{
+		UnhookThread();
+	}
+}
+
+// The global hook. Windows calls it in the thread that owns the window concerned.
+LRESULT CALLBACK CBTProc(INT code, WPARAM wParam, LPARAM lParam)
+{
+	switch (code)
+	{
+		case HCBT_ACTIVATE:   // a window of this thread is being activated
+		case HCBT_MINMAX:
+		case HCBT_SYSCOMMAND: // DefWindowProc got a system command, for example Alt+Space, or the
+		                      // one the runner sends to wake a thread (see the runner's WakeThreadOf)
+			HookThread();
+			break;
+	}
+	return CallNextHookEx(NULL, code, wParam, lParam);
+}
+
 LRESULT CALLBACK CallWndProc(INT code, WPARAM wParam, LPARAM lParam)
 {
 #define msg ((PCWPSTRUCT)lParam)
-	if (code == HC_ACTION)
+	if (code == HC_ACTION && !IsRunnerRunning())
+	{
+		UnhookThread();
+	}
+	else if (code == HC_ACTION)
 	{
 		switch (msg->message)
 		{
@@ -651,7 +733,11 @@ LRESULT CALLBACK CallWndProc(INT code, WPARAM wParam, LPARAM lParam)
 LRESULT CALLBACK GetMsgProc(INT code, WPARAM wParam, LPARAM lParam)
 {
 #define msg ((PMSG)lParam)
-	if (code == HC_ACTION)
+	if (code == HC_ACTION && !IsRunnerRunning())
+	{
+		UnhookThread();
+	}
+	else if (code == HC_ACTION)
 	{
 		switch (msg->message)
 		{
@@ -671,6 +757,7 @@ BOOL WINAPI DllMain(HINSTANCE handle, DWORD dwReason, LPVOID reserved)
 {
 	if (dwReason == DLL_PROCESS_ATTACH)
 	{
+		hInstance = handle;
 		ReadIni();
 	}
 	// No COM cleanup on DLL_PROCESS_DETACH: releasing the shell proxies is a
