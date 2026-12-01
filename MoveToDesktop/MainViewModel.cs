@@ -170,41 +170,56 @@ namespace MoveToDesktop
 			return 0;
 		}
 
+		private static readonly string[] ModifierOrder = { "WIN", "CTRL", "ALT", "SHIFT" };
+
+		// Builds the hotkey after the dropdown at <offset> changed to <key>. Modifiers go first
+		// and the key last, whichever dropdowns they were picked in (a modifier picked after the
+		// key used to be dropped silently). Without a key the hotkey stays unregistered until
+		// one is picked.
 		private string BuildKey(string hotkey, int key, int offset)
 		{
-			var keys = new List<string>(hotkey.Split(new char[] {'+'}, StringSplitOptions.RemoveEmptyEntries));
-			if (keys.Count > offset)
+			var parts = new List<string>(hotkey.Split(new char[] { '+' }, StringSplitOptions.RemoveEmptyEntries));
+			string chosen = Keys.SourceCollection.Cast<KeyItem>().ElementAt(key).Name;
+			if (parts.Count > offset)
 			{
-				keys[offset] = Keys.SourceCollection.Cast<KeyItem>().ElementAt(key).Name;
+				parts[offset] = chosen;
 			}
 			else
 			{
-				keys.Add(Keys.SourceCollection.Cast<KeyItem>().ElementAt(key).Name);
+				parts.Add(chosen);
 			}
-			keys.RemoveAll(x => x.Equals("None"));
 
-			bool hasKey = false;
-			for (int i = 0; i < keys.Count; i++)
+			Func<string, bool> isBaseKey = name => MoveToDesktop.Keys.BaseKeys.Contains(name, StringComparer.OrdinalIgnoreCase);
+			var result = ModifierOrder.Where(m => parts.Contains(m, StringComparer.OrdinalIgnoreCase)).ToList();
+			// One key: the one just picked, otherwise the one that was already there.
+			string baseKey = isBaseKey(chosen) ? chosen : parts.FirstOrDefault(isBaseKey);
+			if (baseKey != null)
 			{
-				var cat = GetKey(keys[i]).Category;
+				result.Add(baseKey);
+			}
+			return string.Join("+", result);
+		}
 
-				if (hasKey && cat == "Modifiers")
+		// Show the hotkeys as saved (modifiers first, key last). Deferred, because this runs
+		// while a dropdown is still updating its selection.
+		private void RefreshHotKeys()
+		{
+			System.Action refresh = () =>
+			{
+				foreach (var name in new[] { nameof(HotKeyLeft1), nameof(HotKeyLeft2), nameof(HotKeyLeft3), nameof(HotKeyLeft4),
+					nameof(HotKeyRight1), nameof(HotKeyRight2), nameof(HotKeyRight3), nameof(HotKeyRight4) })
 				{
-					keys[i] = "None";
+					OnPropertyChanged(name);
 				}
-
-				hasKey |= (cat == "Keys");
-				
-			}
-
-			keys.RemoveAll(x => x.Equals("None"));
-
-			if (GetKey(keys[keys.Count - 1]).Category == "Modifiers")
+			};
+			if (Application.Current != null)
 			{
-				keys.Clear();
+				Application.Current.Dispatcher.BeginInvoke(refresh);
 			}
-
-			return string.Join("+", keys);
+			else
+			{
+				refresh();
+			}
 		}
 
 		public int HotKeyLeft1
@@ -213,7 +228,7 @@ namespace MoveToDesktop
 			{
 				return ExtractKey(Settings.MoveLeft, 0);
 			}
-			set { Settings.MoveLeft = BuildKey(Settings.MoveLeft, value, 0); }
+			set { Settings.MoveLeft = BuildKey(Settings.MoveLeft, value, 0); RefreshHotKeys(); }
 		}
 
 		public int HotKeyLeft2
@@ -222,7 +237,7 @@ namespace MoveToDesktop
 			{
 				return ExtractKey(Settings.MoveLeft, 1);
 			}
-			set { Settings.MoveLeft = BuildKey(Settings.MoveLeft, value, 1); }
+			set { Settings.MoveLeft = BuildKey(Settings.MoveLeft, value, 1); RefreshHotKeys(); }
 		}
 
 		public int HotKeyLeft3
@@ -231,7 +246,7 @@ namespace MoveToDesktop
 			{
 				return ExtractKey(Settings.MoveLeft, 2);
 			}
-			set { Settings.MoveLeft = BuildKey(Settings.MoveLeft, value, 2); }
+			set { Settings.MoveLeft = BuildKey(Settings.MoveLeft, value, 2); RefreshHotKeys(); }
 		}
 
 		public int HotKeyLeft4
@@ -240,7 +255,7 @@ namespace MoveToDesktop
 			{
 				return ExtractKey(Settings.MoveLeft, 3);
 			}
-			set { Settings.MoveLeft = BuildKey(Settings.MoveLeft, value, 3); }
+			set { Settings.MoveLeft = BuildKey(Settings.MoveLeft, value, 3); RefreshHotKeys(); }
 		}
 
 		public int HotKeyRight1
@@ -249,7 +264,7 @@ namespace MoveToDesktop
 			{
 				return ExtractKey(Settings.MoveRight, 0);
 			}
-			set { Settings.MoveRight = BuildKey(Settings.MoveRight, value, 0); }
+			set { Settings.MoveRight = BuildKey(Settings.MoveRight, value, 0); RefreshHotKeys(); }
 		}
 
 		public int HotKeyRight2
@@ -258,7 +273,7 @@ namespace MoveToDesktop
 			{
 				return ExtractKey(Settings.MoveRight, 1);
 			}
-			set { Settings.MoveRight = BuildKey(Settings.MoveRight, value, 1); }
+			set { Settings.MoveRight = BuildKey(Settings.MoveRight, value, 1); RefreshHotKeys(); }
 		}
 
 		public int HotKeyRight3
@@ -267,7 +282,7 @@ namespace MoveToDesktop
 			{
 				return ExtractKey(Settings.MoveRight, 2);
 			}
-			set { Settings.MoveRight = BuildKey(Settings.MoveRight, value, 2); }
+			set { Settings.MoveRight = BuildKey(Settings.MoveRight, value, 2); RefreshHotKeys(); }
 		}
 
 		public int HotKeyRight4
@@ -276,7 +291,7 @@ namespace MoveToDesktop
 			{
 				return ExtractKey(Settings.MoveRight, 3);
 			}
-			set { Settings.MoveRight = BuildKey(Settings.MoveRight, value, 3); }
+			set { Settings.MoveRight = BuildKey(Settings.MoveRight, value, 3); RefreshHotKeys(); }
 		}
 
 		public ICommand RestartRunnerCommand { get; internal set; } = new RelayCommand(o =>

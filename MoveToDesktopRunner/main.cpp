@@ -42,38 +42,38 @@
 
 bool bKeyDown = false;
 
+// Parses a hotkey such as "WIN+CTRL+ALT+LEFT". The modifiers and the key may come in any
+// order; returns FALSE if there is no key.
 BOOL GetHotKey(PTCHAR setting, SIZE_T size, PINT modifiers, PINT keycode)
 {
+	*modifiers = 0;
+	*keycode = 0;
 	if (setting == NULL || size == 0)
 		return FALSE;
-	INT start = 0;
-	SIZE_T nLen;
-	*modifiers = 0;
-	for (UINT i = 0; i < size; i++)
+	SIZE_T start = 0;
+	for (SIZE_T i = 0; i <= size; i++)
 	{
-		if (setting[i] == '+')
+		if (i < size && setting[i] != '+')
+			continue;
+		SIZE_T nLen = i - start;
+		BOOL found = FALSE;
+		for (INT j = 0; j < nKeyModifiersSize && !found; j++)
 		{
-			nLen = i - start;
-			for (INT j = 0; j < nKeyModifiersSize; j++)
+			if (_tcslen(keyModifiers[j].Name) == nLen && _strnicmp(&setting[start], keyModifiers[j].Name, nLen) == 0)
 			{
-				if (_tcslen(keyModifiers[j].Name) == nLen && _strnicmp(&setting[start], keyModifiers[j].Name, nLen) == 0)
-				{
-					*modifiers |= keyModifiers[j].Value;
-					break;
-				}
+				*modifiers |= keyModifiers[j].Value;
+				found = TRUE;
 			}
-			start = i+1;
 		}
-	}
-	*keycode = 0;
-	nLen = size - start;
-	for (INT j = 0; j < nKeyKeysSize; j++)
-	{
-		if (_tcslen(keyKeys[j].Name) == nLen && _strnicmp(&setting[start], keyKeys[j].Name, nLen) == 0)
+		for (INT j = 0; j < nKeyKeysSize && !found; j++)
 		{
-			*keycode = keyKeys[j].Value;
-			break;
+			if (_tcslen(keyKeys[j].Name) == nLen && _strnicmp(&setting[start], keyKeys[j].Name, nLen) == 0)
+			{
+				*keycode = keyKeys[j].Value;
+				found = TRUE;
+			}
 		}
+		start = i + 1;
 	}
 	return *keycode != 0;
 }
@@ -83,7 +83,7 @@ static void AppendHotKeyError(char *buffer, size_t size, const char *action, con
 {
 	char line[MAX_HOTKEY_SIZE + 128];
 	if (error == ERROR_HOTKEY_ALREADY_REGISTERED)
-		sprintf_s(line, sizeof(line), "- %s (%s) is already used by another program.\n", action, keys);
+		sprintf_s(line, sizeof(line), "- %s (%s) is already used by Windows or another program.\n", action, keys);
 	else
 		sprintf_s(line, sizeof(line), "- %s (%s) could not be registered (error %lu).\n", action, keys, error);
 	strcat_s(buffer, size, line);

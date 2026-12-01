@@ -87,12 +87,10 @@ namespace MoveToDesktop
 				{
 					return _moveLeft;
 				}
+				// The default if the entry is missing; "" (no hotkey) if it is empty, as in the runner.
 				StringBuilder result = new StringBuilder(128);
-				if (GetPrivateProfileString("HotKeys", "MoveLeft", _moveLeft, result, 128, _configFile) != 0)
-				{
-					return result.ToString();
-				}
-				return _moveLeft;
+				GetPrivateProfileString("HotKeys", "MoveLeft", _moveLeft, result, 128, _configFile);
+				return result.ToString();
 			}
 			set { WritePrivateProfileString("HotKeys", "MoveLeft", value, _configFile); }
 		}
@@ -105,12 +103,10 @@ namespace MoveToDesktop
 				{
 					return _moveRight;
 				}
+				// The default if the entry is missing; "" (no hotkey) if it is empty, as in the runner.
 				StringBuilder result = new StringBuilder(128);
-				if (GetPrivateProfileString("HotKeys", "MoveRight", _moveRight, result, 128, _configFile) != 0)
-				{
-					return result.ToString();
-				}
-				return _moveRight;
+				GetPrivateProfileString("HotKeys", "MoveRight", _moveRight, result, 128, _configFile);
+				return result.ToString();
 			}
 			set { WritePrivateProfileString("HotKeys", "MoveRight", value, _configFile); }
 		}
