@@ -97,7 +97,10 @@ namespace MoveToDesktop
 			}
 			set {
 				if (value.HasValue)
+				{
 					Settings.HideTray = value.Value;
+					(Application.Current as App)?.ApplyTraySetting();
+				}
 			}
 		}
 

@@ -190,9 +190,10 @@ namespace MoveToDesktop
 
 			mainWindow.StateChanged += (sender, args) =>
 			{
-				if (mainWindow.WindowState == WindowState.Minimized)
+				// Minimize to the notification area. Without a tray icon, stay in the taskbar
+				// like any window, so MoveToDesktop can always be restored or closed.
+				if (mainWindow.WindowState == WindowState.Minimized && !Settings.HideTray)
 				{
-					notifyIcon.Visible = !Settings.HideTray;
 					mainWindow.Hide();
 				}
 			};
@@ -206,12 +207,22 @@ namespace MoveToDesktop
 
 
 			notifyIcon = new System.Windows.Forms.NotifyIcon();
-			notifyIcon.Icon = MoveToDesktop.Properties.Resources.icon;
-			notifyIcon.Text = "MoveToDesktop is running";
-			notifyIcon.Click += (sender, args) =>
+			// Pick the small icon that matches the display scaling instead of a shrunk 32 px one.
+			notifyIcon.Icon = new System.Drawing.Icon(MoveToDesktop.Properties.Resources.icon, SystemInformation.SmallIconSize);
+			notifyIcon.Text = "MoveToDesktop";
+			notifyIcon.MouseClick += (sender, args) =>
 			{
-				ShowWindow();
+				if (args.Button == MouseButtons.Left)
+				{
+					ShowWindow();
+				}
 			};
+			var trayMenu = new ContextMenuStrip();
+			var openItem = trayMenu.Items.Add("Open MoveToDesktop", null, (sender, args) => ShowWindow());
+			openItem.Font = new System.Drawing.Font(openItem.Font, System.Drawing.FontStyle.Bold);
+			trayMenu.Items.Add(new ToolStripSeparator());
+			trayMenu.Items.Add("Exit", null, (sender, args) => mainWindow.Close());
+			notifyIcon.ContextMenuStrip = trayMenu;
 
 			notifyIcon.Visible = !Settings.HideTray;
 
@@ -237,23 +248,40 @@ namespace MoveToDesktop
 					break;
 				case Command.Type.NormalStartup:
 				default:
-					if (!Settings.FirstTime)
+					if (Settings.FirstTime)
 					{
+						// Show the settings once; afterwards start in the background.
+						mainWindow.Show();
+						Settings.FirstTime = false;
+					}
+					else if (Settings.HideTray)
+					{
+						// No tray icon: start minimized in the taskbar, so it can be reached.
+						mainWindow.WindowState = WindowState.Minimized;
+						mainWindow.Show();
+					}
+					else
+					{
+						// Start in the notification area.
 						mainWindow.ShowInTaskbar = false;
 						mainWindow.WindowState = WindowState.Minimized;
 						mainWindow.Show();
 						mainWindow.Hide();
 						mainWindow.ShowInTaskbar = true;
-						Settings.FirstTime = false;
-					}
-					else
-					{
-						mainWindow.Show();
 					}
 					break;
 			}
 		}
 
+
+		// Called when the "Hide tray icon" setting changes.
+		public void ApplyTraySetting()
+		{
+			if (notifyIcon != null)
+			{
+				notifyIcon.Visible = !Settings.HideTray;
+			}
+		}
 
 		private void ShowWindow()
 		{

@@ -17,7 +17,7 @@ Installation
 ============
 1. Build MoveToDesktop (see [Building](#building)). This creates the folder `dist\MoveToDesktop`.
 2. Copy that `MoveToDesktop` folder to `C:\Program Files`.
-3. Run `MoveToDesktop.exe`. It shows its settings window the first time and then runs in the notification area.
+3. Run `MoveToDesktop.exe`. It shows its settings window the first time and then runs in the notification area. Click its icon there to open the settings; right-click it to exit.
 
 Keep the files of the folder together. `MoveToDesktop.exe` starts `MoveToDesktop.x86.exe` and `MoveToDesktop.x64.exe` from the same folder, and those load `hook.x86.dll` and `hook.x64.dll` from it.
 
@@ -45,6 +45,8 @@ The app is written to `dist\MoveToDesktop`, and a zip of it to `dist\MoveToDeskt
 
 The parts depend on each other, so build.ps1 builds them in order: `hook.dll` and the runner for Win32 and x64, then the settings app, which copies them next to `MoveToDesktop.exe`.
 
+The app icon is drawn by [tools/make-icon.ps1](tools/make-icon.ps1), which writes `MoveToDesktop\Resources\icon.ico`.
+
 After a Windows update
 ======================
 MoveToDesktop uses undocumented Windows interfaces for virtual desktops, and Microsoft changes them between Windows releases. If **Move To** stops appearing after an update, the interface definitions in [Hook/VirtualDesktops.h](Hook/VirtualDesktops.h) need updating for the new release.
@@ -60,6 +62,10 @@ Changelog
 * The settings window shows the default hotkeys and the "Create new desktops on move" default correctly
 * Builds with Visual Studio 2026; new build.ps1
 * Removed unused code, the import disguise in the runner, and support for the 2015 Windows 10 releases (before 1607)
+* New icon, also on the executables
+* The tray icon has a menu with **Open** and **Exit**
+* With the tray icon turned off ("Hide tray icon", formerly "Hide in Tray"), minimizing keeps MoveToDesktop in the taskbar instead of hiding it with no way back
+* After the first run, MoveToDesktop starts in the background instead of opening its settings window every time
 
 1.4:
 * Update for Windows 10 Anniversary (14393)

@@ -121,8 +121,8 @@
 			<TextBlock Style="{StaticResource Description}">Create a new desktop when you move the window to a non-existent desktop.</TextBlock>
 			<CheckBox IsChecked="{Binding DeleteEmptyDesktops}">Remove empty Desktops</CheckBox>
 			<TextBlock Style="{StaticResource Description}">If a desktop is empty, remove it</TextBlock>
-			<CheckBox IsChecked="{Binding HideTray}">Hide in Tray</CheckBox>
-			<TextBlock Style="{StaticResource Description}">Do not show the application in the tray</TextBlock>
+			<CheckBox IsChecked="{Binding HideTray}">Hide tray icon</CheckBox>
+			<TextBlock Style="{StaticResource Description}">Don't show MoveToDesktop in the notification area. Minimizing then keeps it in the taskbar.</TextBlock>
 		</StackPanel>
 		<Border Grid.Row="1" Height="1" Margin="0,10" Background="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"></Border>
 		<Grid HorizontalAlignment="Stretch" VerticalAlignment="Top" Grid.Row="2">
