@@ -23,9 +23,6 @@
     <ClInclude Include="resource.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="hideim.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="KeyMapping.h">
       <Filter>Header Files</Filter>
     </ClInclude>

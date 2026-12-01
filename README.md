@@ -4,7 +4,7 @@ Adds **Move To** to the window menu, so you can move any window to another virtu
 
 ![](https://raw.githubusercontent.com/Eun/MoveToDesktop/res/screenshot1.png)
 
-This is an updated fork of [Eun/MoveToDesktop](https://github.com/Eun/MoveToDesktop) by Tobias Salzmann. The original works on Windows 10 but not on Windows 11. This version works on Windows 11 24H2 and later (tested on 26H2, build 26300) and keeps the Windows 10 support of the original.
+This is an updated fork of [Eun/MoveToDesktop](https://github.com/Eun/MoveToDesktop) by Tobias Salzmann. The original works on Windows 10 but not on Windows 11. This version works on Windows 11 24H2 and later (tested on 26H2, build 26300) and on Windows 10 version 1607 and later.
 
 Usage
 =====
@@ -59,6 +59,7 @@ Changelog
 * Warn before installing the administrator startup task outside `C:\Program Files`
 * The settings window shows the default hotkeys and the "Create new desktops on move" default correctly
 * Builds with Visual Studio 2026; new build.ps1
+* Removed unused code, the import disguise in the runner, and support for the 2015 Windows 10 releases (before 1607)
 
 1.4:
 * Update for Windows 10 Anniversary (14393)

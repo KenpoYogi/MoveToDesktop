@@ -70,12 +70,6 @@ enum AdjacentDesktop
 };
 
 // IVirtualDesktopManagerInternal IIDs
-const IID UUID_IVirtualDesktopManagerInternal_10130 {
-	0xEF9F1A6C, 0xD3CC, 0x4358, 0xB7, 0x12, 0xF8, 0x4B, 0x63, 0x5B, 0xEB, 0xE7
-};
-const IID UUID_IVirtualDesktopManagerInternal_10240 {
-	0xAF8DA486, 0x95BB, 0x4460, 0xB3, 0xB7, 0x6E, 0x7A, 0x6B, 0x29, 0x62, 0xB5
-};
 // Windows 10 1607 (14393) through 22H2
 const IID UUID_IVirtualDesktopManagerInternal_14393 {
 	0xf31574d6, 0xb682, 0x4cdc, 0xbd, 0x56, 0x18, 0x27, 0x86, 0x0a, 0xbe, 0xc6
@@ -85,7 +79,7 @@ const IID UUID_IVirtualDesktopManagerInternal_26100 {
 	0x53F5CA0B, 0x158F, 0x4124, 0x90, 0x0C, 0x05, 0x71, 0x58, 0x06, 0x0B, 0x27
 };
 
-// Windows 10 layout (10130, 10240, 14393+)
+// Windows 10 layout (1607 through 22H2)
 class IVirtualDesktopManagerInternal : public IUnknown
 {
 public:
@@ -96,7 +90,6 @@ public:
 		IApplicationView *pView,
 		IVirtualDesktop *pDesktop) = 0;
 
-	// 10240
 	virtual HRESULT STDMETHODCALLTYPE CanViewMoveDesktops(
 		IApplicationView *pView,
 		int *pfCanViewMoveDesktops) = 0;
@@ -124,7 +117,6 @@ public:
 		IVirtualDesktop *pRemove,
 		IVirtualDesktop *pFallbackDesktop) = 0;
 
-	// 10240
 	virtual HRESULT STDMETHODCALLTYPE FindDesktop(
 		GUID *desktopId,
 		IVirtualDesktop **ppDesktop) = 0;
@@ -230,25 +222,17 @@ inline VirtualDesktopManagerInternal* QueryVirtualDesktopManagerInternal(IServic
 		return pWrapper;
 	}
 
-	const IID *win10Versions[] = {
-		&UUID_IVirtualDesktopManagerInternal_14393,
-		&UUID_IVirtualDesktopManagerInternal_10240,
-		&UUID_IVirtualDesktopManagerInternal_10130,
-	};
-	for (size_t i = 0; i < _countof(win10Versions); i++)
+	IVirtualDesktopManagerInternal *pWin10 = nullptr;
+	if (SUCCEEDED(pServiceProvider->QueryService(CLSID_VirtualDesktopAPI_Unknown, UUID_IVirtualDesktopManagerInternal_14393, (void**)&pWin10)))
 	{
-		IVirtualDesktopManagerInternal *pWin10 = nullptr;
-		if (SUCCEEDED(pServiceProvider->QueryService(CLSID_VirtualDesktopAPI_Unknown, *win10Versions[i], (void**)&pWin10)))
+		VirtualDesktopManagerInternal *pWrapper = new (std::nothrow) VirtualDesktopManagerInternalImpl<IVirtualDesktopManagerInternal>(pWin10);
+		if (pWrapper == nullptr)
 		{
-			VirtualDesktopManagerInternal *pWrapper = new (std::nothrow) VirtualDesktopManagerInternalImpl<IVirtualDesktopManagerInternal>(pWin10);
-			if (pWrapper == nullptr)
-			{
-				pWin10->Release();
-				return nullptr;
-			}
-			*iidVirtualDesktop = IID_IVirtualDesktop_Win10;
-			return pWrapper;
+			pWin10->Release();
+			return nullptr;
 		}
+		*iidVirtualDesktop = IID_IVirtualDesktop_Win10;
+		return pWrapper;
 	}
 
 	return nullptr;
@@ -271,48 +255,4 @@ public:
 	virtual HRESULT STDMETHODCALLTYPE MoveWindowToDesktop(
 		/* [in] */ __RPC__in HWND topLevelWindow,
 		/* [in] */ __RPC__in REFGUID desktopId) = 0;
-};
-
-EXTERN_C const IID IID_IVirtualDesktopNotification;
-
-MIDL_INTERFACE("C179334C-4295-40D3-BEA1-C654D965605A")
-IVirtualDesktopNotification : public IUnknown
-{
-public:
-	virtual HRESULT STDMETHODCALLTYPE VirtualDesktopCreated(
-		IVirtualDesktop *pDesktop) = 0;
-
-	virtual HRESULT STDMETHODCALLTYPE VirtualDesktopDestroyBegin(
-		IVirtualDesktop *pDesktopDestroyed,
-		IVirtualDesktop *pDesktopFallback) = 0;
-
-	virtual HRESULT STDMETHODCALLTYPE VirtualDesktopDestroyFailed(
-		IVirtualDesktop *pDesktopDestroyed,
-		IVirtualDesktop *pDesktopFallback) = 0;
-
-	virtual HRESULT STDMETHODCALLTYPE VirtualDesktopDestroyed(
-		IVirtualDesktop *pDesktopDestroyed,
-		IVirtualDesktop *pDesktopFallback) = 0;
-
-	virtual HRESULT STDMETHODCALLTYPE ViewVirtualDesktopChanged(
-		IApplicationView *pView) = 0;
-
-	virtual HRESULT STDMETHODCALLTYPE CurrentVirtualDesktopChanged(
-		IVirtualDesktop *pDesktopOld,
-		IVirtualDesktop *pDesktopNew) = 0;
-
-};
-
-EXTERN_C const IID IID_IVirtualDesktopNotificationService;
-
-MIDL_INTERFACE("0CD45E71-D927-4F15-8B0A-8FEF525337BF")
-IVirtualDesktopNotificationService : public IUnknown
-{
-public:
-	virtual HRESULT STDMETHODCALLTYPE Register(
-		IVirtualDesktopNotification *pNotification,
-		DWORD *pdwCookie) = 0;
-
-	virtual HRESULT STDMETHODCALLTYPE Unregister(
-		DWORD dwCookie) = 0;
 };

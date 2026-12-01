@@ -25,7 +25,6 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <VersionHelpers.h>
-#include "hideim.h"
 #include "KeyMapping.h"
 #include "../shared.h"
 #include <ShellAPI.h>
@@ -39,8 +38,6 @@
 #define TITLE "MoveToDesktop"
 #define HOOK_DLL "hook.x86.dll"
 #endif
-
-bool bKeyDown = false;
 
 // Parses a hotkey such as "WIN+CTRL+ALT+LEFT". The modifiers and the key may come in any
 // order; returns FALSE if there is no key.
