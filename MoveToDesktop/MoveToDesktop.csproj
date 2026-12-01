@@ -119,13 +119,25 @@
     <Resource Include="Resources\shield.ico" />
   </ItemGroup>
   <ItemGroup />
+  <!-- The runners and hook DLLs are shipped next to MoveToDesktop.exe (not embedded and
+       extracted to %TEMP% at runtime). Build Hook and MoveToDesktopRunner for Win32 and x64 first. -->
   <ItemGroup>
-    <EmbeddedResource Include="..\MoveToDesktopRunner\MoveToDesktopRunner.x64.exe">
-      <Link>Resources\MoveToDesktopRunner.x64.exe</Link>
-    </EmbeddedResource>
-    <EmbeddedResource Include="..\MoveToDesktopRunner\MoveToDesktopRunner.x86.exe">
-      <Link>Resources\MoveToDesktopRunner.x86.exe</Link>
-    </EmbeddedResource>
+    <None Include="..\MoveToDesktopRunner\MoveToDesktopRunner.x64.exe">
+      <Link>MoveToDesktop.x64.exe</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\MoveToDesktopRunner\MoveToDesktopRunner.x86.exe">
+      <Link>MoveToDesktop.x86.exe</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hook\hook.x64.dll">
+      <Link>hook.x64.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\Hook\hook.x86.dll">
+      <Link>hook.x86.dll</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <PropertyGroup>

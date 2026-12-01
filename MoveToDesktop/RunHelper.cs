@@ -32,7 +32,7 @@ namespace MoveToDesktop
 				Architecture = "x64",
 				Mutex = Settings.MutexX64,
 			} : null,
-		};
+		}.Where(runner => runner != null).ToList();
 
 
 		public static void Exit()
@@ -66,17 +66,18 @@ namespace MoveToDesktop
 		}
 
 
-		private static bool StartInstance(Runner runner)
+		private static void StartInstance(Runner runner)
 		{
-			if (runner.RunnerPath != null)
+			if (!File.Exists(runner.RunnerPath))
 			{
-				return Process.Start(new ProcessStartInfo()
-				{
-					FileName = runner.RunnerPath,
-					UseShellExecute = true,
-				}) != null;
+				throw new FileNotFoundException($"{runner.FileName} must be in the same folder as MoveToDesktop.exe.", runner.RunnerPath);
 			}
-			return false;
+			Process.Start(new ProcessStartInfo()
+			{
+				FileName = runner.RunnerPath,
+				WorkingDirectory = Path.GetDirectoryName(runner.RunnerPath),
+				UseShellExecute = true,
+			});
 		}
 
 

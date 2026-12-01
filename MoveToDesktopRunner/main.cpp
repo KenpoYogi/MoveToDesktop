@@ -25,7 +25,6 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <VersionHelpers.h>
-#include "resource.h"
 #include "hideim.h"
 #include "KeyMapping.h"
 #include "../shared.h"
@@ -34,40 +33,14 @@
 #ifdef _WIN64
 #define MUTEX_NAME TEXT("{92B297B9-7430-4BB0-B77B-EB6D36DCF8F2}")
 #define TITLE "MoveToDesktop x64"
+#define HOOK_DLL "hook.x64.dll"
 #else
 #define MUTEX_NAME TEXT("{4EF85FA7-55CB-4BD9-AD73-15EDA3BB149C}")
 #define TITLE "MoveToDesktop"
+#define HOOK_DLL "hook.x86.dll"
 #endif
 
 bool bKeyDown = false;
-
-bool ExtractResource(const HINSTANCE hInstance, WORD resourceID, LPCTSTR szFilename)
-{
-	try
-	{
-		HRSRC hResource = FindResource(hInstance, MAKEINTRESOURCE(resourceID), RT_RCDATA);
-		if (hResource == NULL)
-			return false;
-		HGLOBAL hFileResource = LoadResource(hInstance, hResource);
-		if (hFileResource == NULL)
-			return false;
-
-		LPVOID lpFile = LockResource(hFileResource);
-		DWORD dwSize = SizeofResource(hInstance, hResource);
-
-		HANDLE hFile = CreateFile(szFilename, GENERIC_READ | GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-		DWORD dwByteWritten;
-		WriteFile(hFile, lpFile, dwSize, &dwByteWritten, NULL);
-		CloseHandle(hFile);
-		FreeResource(hFileResource);
-		return true;
-
-	}
-	catch (...)
-	{
-		return false;
-	}
-}
 
 BOOL GetHotKey(PTCHAR setting, SIZE_T size, PINT modifiers, PINT keycode)
 {
@@ -114,27 +87,20 @@ INT WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, IN
 		return 1;
 	}
 
-	TCHAR lpTempPathBuffer[MAX_PATH];
-	TCHAR szTempFileName[MAX_PATH];
-	DWORD dwRetVal = GetTempPath(MAX_PATH, lpTempPathBuffer);
-	if (dwRetVal > MAX_PATH || (dwRetVal == 0))
+	// The hook DLL ships next to this executable. It is not extracted to %TEMP%:
+	// Windows loads it into every application, and a copy in a folder that any
+	// process of the user can write to could be swapped, even while MoveToDesktop
+	// runs as administrator.
+	TCHAR hookPath[MAX_PATH] = { 0 };
+	DWORD pathLen = GetModuleFileName(NULL, hookPath, _countof(hookPath));
+	TCHAR *lastSlash = (pathLen > 0 && pathLen < _countof(hookPath)) ? _tcsrchr(hookPath, '\\') : NULL;
+	size_t dirLen = (lastSlash != NULL) ? (size_t)(lastSlash - hookPath) + 1 : 0;
+	if (lastSlash == NULL || dirLen + _countof(HOOK_DLL) > _countof(hookPath))
 	{
-		MessageBox(0, "GetTempPath failed!", TITLE, MB_OK | MB_ICONERROR);
+		MessageBox(0, "Could not determine the folder of MoveToDesktop!", TITLE, MB_OK | MB_ICONERROR);
 		return 1;
 	}
-
-
-	if (GetTempFileName(lpTempPathBuffer, _T(""), 0, szTempFileName) == 0)
-	{
-		MessageBox(0, "GetTempFileName failed!", TITLE, MB_OK | MB_ICONERROR);
-		return 1;
-	}
-
-	if (ExtractResource(instance, IDR_DLL1, szTempFileName) == false)
-	{
-		MessageBox(0, "Extracting hook failed!", TITLE, MB_OK | MB_ICONERROR);
-		return 1;
-	}
+	_tcscpy_s(hookPath + dirLen, _countof(hookPath) - dirLen, HOOK_DLL);
 
 	Log("Reading Ini");
 	TCHAR iniFile[MAX_PATH] = { 0 };
@@ -164,11 +130,11 @@ INT WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, IN
 	DWORD error;
 	HMODULE library;
 	// load the hook library
-	if ((library = LoadLibrary(szTempFileName)) == NULL)
+	if ((library = LoadLibrary(hookPath)) == NULL)
 	{
 		error = GetLastError();
-		char buffer[128] = "";
-		sprintf_s(buffer, sizeof(buffer), "Could not load hook!\nErrorCode: %d", error);
+		char buffer[MAX_PATH + 64] = "";
+		sprintf_s(buffer, sizeof(buffer), "Could not load hook!\n%s\nErrorCode: %d", hookPath, error);
 		MessageBox(0, buffer, TITLE, MB_OK | MB_ICONERROR);
 		return error;
 	}

@@ -174,7 +174,7 @@ namespace MoveToDesktop
 			}
 			catch (Exception e)
 			{
-				MessageBox.Show($"Could not extract runner!\n\n{e.Message}", "MoveToDesktop", MessageBoxButton.OK, MessageBoxImage.Error);
+				MessageBox.Show($"Could not start MoveToDesktop!\n\n{e.Message}", "MoveToDesktop", MessageBoxButton.OK, MessageBoxImage.Error);
 				Application.Current.Shutdown();
 				return;
 			}
