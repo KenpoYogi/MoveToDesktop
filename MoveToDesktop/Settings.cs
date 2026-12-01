@@ -52,7 +52,7 @@ namespace MoveToDesktop
 			{
 				if (!File.Exists(_configFile))
 				{
-					return false;
+					return true; // same default as the hook
 				}
 				return (GetPrivateProfileInt("MoveToDesktop", "CreateNewDesktopOnMove", 1, _configFile) != 0);
 			}
@@ -88,7 +88,7 @@ namespace MoveToDesktop
 					return _moveLeft;
 				}
 				StringBuilder result = new StringBuilder(128);
-				if (GetPrivateProfileString("HotKeys", "MoveLeft", _gui_mutex, result, 128, _configFile) != 0)
+				if (GetPrivateProfileString("HotKeys", "MoveLeft", _moveLeft, result, 128, _configFile) != 0)
 				{
 					return result.ToString();
 				}
@@ -106,7 +106,7 @@ namespace MoveToDesktop
 					return _moveRight;
 				}
 				StringBuilder result = new StringBuilder(128);
-				if (GetPrivateProfileString("HotKeys", "MoveRight", _gui_mutex, result, 128, _configFile) != 0)
+				if (GetPrivateProfileString("HotKeys", "MoveRight", _moveRight, result, 128, _configFile) != 0)
 				{
 					return result.ToString();
 				}
