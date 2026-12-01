@@ -72,6 +72,19 @@ static void WakeAllThreads()
 	CloseHandle(snapshot);
 }
 
+// Message for a failed SetWindowsHookEx (static: it is thrown and shown after this frame is gone).
+// Error 126 there means Windows' table of hook DLLs is full: programs that can't exit or idle
+// still hold old entries. Restarting Windows clears it.
+static char *HookError(const char *hook, DWORD error)
+{
+	static char buffer[512];
+	sprintf_s(buffer, sizeof(buffer), "Error on calling SetWindowsHookEx(%s)!\nErrorCode: %lu%s", hook, error,
+		error == ERROR_MOD_NOT_FOUND
+			? "\n\nWindows' list of hook DLLs is full, usually because other programs still hold old ones. Restarting Windows clears it."
+			: "");
+	return buffer;
+}
+
 // Parses a hotkey such as "WIN+CTRL+ALT+LEFT". The modifiers and the key may come in any
 // order; returns FALSE if there is no key.
 BOOL GetHotKey(PTCHAR setting, SIZE_T size, PINT modifiers, PINT keycode)
@@ -217,9 +230,7 @@ INT WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, IN
 		if ((callWndHook = SetWindowsHookExA(WH_CALLWNDPROC, callWndProc, library, 0)) == NULL)
 		{
 			error = GetLastError();
-			char buffer[128] = "";
-			sprintf_s(buffer, sizeof(buffer), "Error on calling SetWindowsHookEx(WH_CALLWNDPROC)!\nErrorCode: %d", error);
-			throw buffer;
+			throw HookError("WH_CALLWNDPROC", error);
 		}
 		try
 		{
@@ -234,9 +245,7 @@ INT WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, IN
 			if ((getMsgHook = SetWindowsHookExA(WH_GETMESSAGE, getMsgProc, library, 0)) == NULL)
 			{
 				error = GetLastError();
-				char buffer[128] = "";
-				sprintf_s(buffer, sizeof(buffer), "Error on calling SetWindowsHookEx(WH_GETMESSAGE)!\nErrorCode: %d", error);
-				throw buffer;
+				throw HookError("WH_GETMESSAGE", error);
 			}
 
 			try

@@ -62,7 +62,9 @@ BOOL InitCom()
 		return false;
 	}
 	
-	ComStatus = COMSTATUS_ERROR;
+	// A failure is final, except while handling a message sent from another thread: COM refuses
+	// cross-process calls then (RPC_E_CANTCALLOUT_ININPUTSYNCCALL), so try again next time.
+	ComStatus = InSendMessage() ? COMSTATUS_UNINITIALIZED : COMSTATUS_ERROR;
 	HRESULT hr = ::CoInitialize(NULL);
 	if (FAILED(hr))
 	{
@@ -565,6 +567,12 @@ void HandleSysCommand(WPARAM wParam, HWND hwnd)
 	}
 }
 
+static BOOL IsMoveToDesktopCommand(WPARAM command)
+{
+	return command == MOVETOMENU_NEW || (command >= MOVETOMENU_START && command <= MOVETOMENU_LAST) ||
+		command == MOVETOMENU_LEFT || command == MOVETOMENU_RIGHT;
+}
+
 LRESULT CALLBACK CallWndProc(INT code, WPARAM wParam, LPARAM lParam)
 {
 #define msg ((PCWPSTRUCT)lParam)
@@ -623,6 +631,14 @@ LRESULT CALLBACK CallWndProc(INT code, WPARAM wParam, LPARAM lParam)
 			case WM_SYSCOMMAND:
 			{
 				Log("WM_SYSCOMMAND %X %X", msg->wParam, msg->hwnd);
+				if (InSendMessage() && IsMoveToDesktopCommand(msg->wParam))
+				{
+					// Sent from another thread, as some title bars deliver the menu choice. COM
+					// refuses the cross-process calls a move needs while such a message is being
+					// handled, so post it to the window instead; GetMsgProc then does the move.
+					PostMessage(msg->hwnd, WM_SYSCOMMAND, msg->wParam, msg->lParam);
+					break;
+				}
 				HandleSysCommand(msg->wParam, msg->hwnd);
 				break;
 			}
