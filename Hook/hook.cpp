@@ -29,7 +29,8 @@
 
 IServiceProvider* pServiceProvider = nullptr;
 IVirtualDesktopManager *pDesktopManager = nullptr;
-IVirtualDesktopManagerInternal* pDesktopManagerInternal = nullptr;
+VirtualDesktopManagerInternal* pDesktopManagerInternal = nullptr;
+IID iidVirtualDesktop = {}; // IVirtualDesktop IID matching pDesktopManagerInternal's Windows version
 
 enum EComStatus
 {
@@ -46,26 +47,6 @@ bool bSwitchDesktopAfterMove = false;
 bool bCreateNewDesktopOnMove = false;
 bool bDeleteEmptyDesktops = true;
 ULONGLONG nLastCommand = 0;
-
-UINT16 GetWinBuildNumber()
-{
-	UINT16 buildNumbers[] = { 10130, 10240, 14393 };
-	OSVERSIONINFOEXW osvi = { sizeof(osvi), 0, 0, 0, 0,{ 0 }, 0, 0 };
-	ULONGLONG mask = ::VerSetConditionMask(0, VER_BUILDNUMBER, VER_EQUAL);
-
-
-
-	for (size_t i = 0; i < sizeof(buildNumbers) / sizeof(buildNumbers[0]); i++)
-	{
-		osvi.dwBuildNumber = buildNumbers[i];
-		if (VerifyVersionInfoW(&osvi, VER_BUILDNUMBER, mask) != FALSE)
-		{
-			return buildNumbers[i];
-		}
-	}
-	
-	return 0;
-}
 
 BOOL InitCom()
 {
@@ -108,22 +89,8 @@ BOOL InitCom()
 	}
 
 
-	UINT16 buildNumber = GetWinBuildNumber();
-
-	switch (buildNumber)
-	{
-		case 10130:
-			hr = pServiceProvider->QueryService(CLSID_VirtualDesktopAPI_Unknown, UUID_IVirtualDesktopManagerInternal_10130, (void**)&pDesktopManagerInternal);
-			break;
-		case 10240:
-			hr = pServiceProvider->QueryService(CLSID_VirtualDesktopAPI_Unknown, UUID_IVirtualDesktopManagerInternal_10240, (void**)&pDesktopManagerInternal);
-			break;
-		case 14393:
-		default:
-			hr = pServiceProvider->QueryService(CLSID_VirtualDesktopAPI_Unknown, UUID_IVirtualDesktopManagerInternal_14393, (void**)&pDesktopManagerInternal);
-			break;
-	}
-	if (FAILED(hr))
+	pDesktopManagerInternal = QueryVirtualDesktopManagerInternal(pServiceProvider, &iidVirtualDesktop);
+	if (pDesktopManagerInternal == nullptr)
 	{
 		Log("> QueryService(DesktopManagerInternal) failed");
 		pDesktopManager->Release();
@@ -241,7 +208,7 @@ VOID AddMenu(HWND hwnd, HMENU menu)
 	{
 		IVirtualDesktop *pDesktop = nullptr;
 
-		if (FAILED(pObjectArray->GetAt(i, __uuidof(IVirtualDesktop), (void**)&pDesktop)))
+		if (FAILED(pObjectArray->GetAt(i, iidVirtualDesktop, (void**)&pDesktop)))
 			continue;
 
 		char desktopName[64] = { 0 };
@@ -348,7 +315,7 @@ INT GetCurrentDesktopIndex(UINT *count)
 	{
 		IVirtualDesktop *pDesktop = nullptr;
 
-		if (FAILED(pObjectArray->GetAt(i, __uuidof(IVirtualDesktop), (void**)&pDesktop)))
+		if (FAILED(pObjectArray->GetAt(i, iidVirtualDesktop, (void**)&pDesktop)))
 			continue;
 		if (pDesktop == pCurrentDesktop)
 		{
@@ -432,6 +399,10 @@ void HandleSysCommand(WPARAM wParam, HWND hwnd)
 		{
 			return;
 		}
+		if (!InitCom())
+		{
+			return;
+		}
 		Log("Getting RootWindow of %X", hwnd);
 		HWND rootHwnd = GetAncestor(hwnd, GA_ROOTOWNER);
 		if (rootHwnd != NULL)
@@ -488,6 +459,10 @@ void HandleSysCommand(WPARAM wParam, HWND hwnd)
 		{
 			return;
 		}
+		if (!InitCom())
+		{
+			return;
+		}
 		Log("Getting RootWindow of %X", hwnd);
 		HWND rootHwnd = GetAncestor(hwnd, GA_ROOTOWNER);
 		if (rootHwnd != NULL)
@@ -505,7 +480,7 @@ void HandleSysCommand(WPARAM wParam, HWND hwnd)
 		}
 
 		IVirtualDesktop *pDesktop = nullptr;
-		if (SUCCEEDED(pObjectArray->GetAt((UINT)wParam - MOVETOMENU_START, __uuidof(IVirtualDesktop), (void**)&pDesktop)))
+		if (SUCCEEDED(pObjectArray->GetAt((UINT)wParam - MOVETOMENU_START, iidVirtualDesktop, (void**)&pDesktop)))
 		{
 			GUID id;
 			hr = pDesktop->GetID(&id);
