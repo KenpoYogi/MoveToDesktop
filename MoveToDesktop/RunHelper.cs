@@ -87,6 +87,11 @@ namespace MoveToDesktop
 
 		const UInt32 MUTEX_ALL_ACCESS = 0x1F0001;
 
+		[DllImport("user32.dll")]
+		static extern bool PostThreadMessage(uint threadId, uint msg, IntPtr wParam, IntPtr lParam);
+
+		const uint WM_QUIT = 0x0012;
+
 		[DllImport("kernel32.dll", SetLastError = true)]
 		[ReliabilityContract(Consistency.WillNotCorruptState, Cer.Success)]
 		[SuppressUnmanagedCodeSecurity]
@@ -110,7 +115,17 @@ namespace MoveToDesktop
 				{
 					foreach (var process in Process.GetProcessesByName(runner.ProcessName))
 					{
-						process.Kill();
+						// Ask the runner to quit, so it removes its hooks and gets other programs to
+						// unload its hook DLL (which otherwise keeps the install folder locked).
+						// Kill it only if it doesn't respond.
+						foreach (ProcessThread thread in process.Threads)
+						{
+							PostThreadMessage((uint)thread.Id, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
+						}
+						if (!process.WaitForExit(3000))
+						{
+							process.Kill();
+						}
 						// Wait, so a runner started right after this doesn't find the old one's
 						// mutex or hotkeys still taken.
 						process.WaitForExit(5000);

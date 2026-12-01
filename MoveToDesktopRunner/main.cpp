@@ -28,6 +28,7 @@
 #include "KeyMapping.h"
 #include "../shared.h"
 #include <ShellAPI.h>
+#include <TlHelp32.h>
 
 #ifdef _WIN64
 #define MUTEX_NAME TEXT("{92B297B9-7430-4BB0-B77B-EB6D36DCF8F2}")
@@ -38,6 +39,38 @@
 #define TITLE "MoveToDesktop"
 #define HOOK_DLL "hook.x86.dll"
 #endif
+
+// After UnhookWindowsHookEx, Windows unloads the hook DLL from a program only when one of its
+// threads next handles a message, so idle programs can keep it (and the install folder) locked
+// for a long time. Post a harmless WM_NULL to every thread in this session so they let go now.
+// Threads a broadcast doesn't reach (no top-level window) are covered by PostThreadMessage.
+static void WakeAllThreads()
+{
+	PostMessage(HWND_BROADCAST, WM_NULL, 0, 0);
+
+	DWORD self = GetCurrentProcessId();
+	DWORD session = 0;
+	if (!ProcessIdToSessionId(self, &session))
+		return;
+	HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+	if (snapshot == INVALID_HANDLE_VALUE)
+		return;
+	THREADENTRY32 entry = { sizeof(entry) };
+	DWORD lastProcess = 0;
+	BOOL inSession = FALSE;
+	for (BOOL ok = Thread32First(snapshot, &entry); ok; ok = Thread32Next(snapshot, &entry))
+	{
+		if (entry.th32OwnerProcessID != lastProcess)
+		{
+			DWORD processSession;
+			lastProcess = entry.th32OwnerProcessID;
+			inSession = lastProcess != self && ProcessIdToSessionId(lastProcess, &processSession) && processSession == session;
+		}
+		if (inSession)
+			PostThreadMessage(entry.th32ThreadID, WM_NULL, 0, 0);
+	}
+	CloseHandle(snapshot);
+}
 
 // Parses a hotkey such as "WIN+CTRL+ALT+LEFT". The modifiers and the key may come in any
 // order; returns FALSE if there is no key.
@@ -309,6 +342,9 @@ INT WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, IN
 	{
 		MessageBox(0, buffer, TITLE, MB_OK | MB_ICONERROR);
 	}
+
+	// The hooks are gone; get the other programs to unload the hook DLL now.
+	WakeAllThreads();
 
 	FreeLibrary(library);
 
