@@ -29,8 +29,12 @@ namespace MoveToDesktop
 		{
 			InstallTaskCommand = new RelayCommand(o =>
 			{
+				if (!ConfirmTaskLocation())
+				{
+					return;
+				}
 				InstallTask();
-				OnPropertyChanged(nameof(IsTaskInstalled));			
+				OnPropertyChanged(nameof(IsTaskInstalled));
 			});
 			RemoveTaskCommand = new RelayCommand(o =>
 			{
@@ -313,6 +317,31 @@ namespace MoveToDesktop
 
 		public ICommand InstallTaskCommand { get; private set; }
 		public ICommand RemoveTaskCommand { get; private set; }
+
+		// The logon task runs MoveToDesktop as administrator. If its folder can be changed
+		// without admin rights (Downloads, Desktop, ...), any program could replace the files
+		// there and gain admin rights at the next logon. Program Files is admin-only.
+		private static bool ConfirmTaskLocation()
+		{
+			string folder = AppDomain.CurrentDomain.BaseDirectory;
+			var protectedFolders = new[]
+			{
+				Environment.GetEnvironmentVariable("ProgramW6432"),
+				Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+				Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+			};
+			if (protectedFolders.Any(root => !string.IsNullOrEmpty(root) &&
+				folder.StartsWith(root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)))
+			{
+				return true;
+			}
+			return MessageBox.Show(
+				"The startup task runs MoveToDesktop as administrator.\n\n" +
+				$"MoveToDesktop is in \"{folder}\". Programs without admin rights may be able to change files there " +
+				"and so gain admin rights at your next logon. Moving the MoveToDesktop folder to C:\\Program Files first is safer.\n\n" +
+				"Install the startup task anyway?",
+				"MoveToDesktop", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+		}
 
 		public static void InstallTask()
 		{ 
