@@ -156,6 +156,12 @@
       <Command>copy /Y "$(TargetDir)$(TargetFileName)" "$(ProjectDir)MoveToDesktopRunner.x64.exe"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
+  <!-- build.ps1 names the hook DLL after its content and passes that name as HookDllName. -->
+  <ItemDefinitionGroup Condition="'$(HookDllName)' != ''">
+    <ClCompile>
+      <PreprocessorDefinitions>HOOK_DLL_NAME="$(HookDllName)";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp" />
   </ItemGroup>

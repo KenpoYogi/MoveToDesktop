@@ -23,11 +23,19 @@ Installation
 
 Minimizing the settings window keeps MoveToDesktop running in the notification area. Closing the window exits MoveToDesktop.
 
-Keep the files of the folder together. `MoveToDesktop.exe` starts `MoveToDesktop.x86.exe` and `MoveToDesktop.x64.exe` from the same folder, and those load `hook.x86.dll` and `hook.x64.dll` from it.
+Keep the files of the folder together. `MoveToDesktop.exe` starts `MoveToDesktop.x86.exe` and `MoveToDesktop.x64.exe` from the same folder, and those load their hook DLLs (`hook.x86.<id>.dll` and `hook.x64.<id>.dll`) from it.
 
 > **Apps running as administrator**
 > To move the windows of apps that run as administrator, MoveToDesktop must run as administrator too. **Install Scheduled Task** in the settings window starts it as administrator when you sign in.
 > Only do this with MoveToDesktop in `C:\Program Files`. In a folder you can change without admin rights, such as Downloads, any program could replace its files and so gain admin rights. MoveToDesktop warns you if you try.
+
+Updating
+========
+1. Right-click the MoveToDesktop icon in the notification area and choose **Exit**.
+2. Copy the new `MoveToDesktop` folder over the installed one.
+3. Start `MoveToDesktop.exe` again.
+
+Each build names its hook DLLs after their content, so a new build adds its own instead of replacing the old ones. Other programs can keep an old hook DLL loaded for a while, and a new DLL under the same name would crash them. Delete the old `hook.*.dll` files once Windows no longer says they're in use (after a restart at the latest).
 
 Uninstalling
 ============
@@ -90,7 +98,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 
 The app is written to `dist\MoveToDesktop`, and a zip of it to `dist\MoveToDesktop.zip`.
 
-The parts depend on each other, so build.ps1 builds them in order: `hook.dll` and the runner for Win32 and x64, then the settings app, which copies them next to `MoveToDesktop.exe`. In VS Code, the C/C++ and C# extensions help with editing but aren't needed to build.
+The parts depend on each other, so build.ps1 builds them in order: `hook.dll` for Win32 and x64, which it names after their content (such as `hook.x64.1a2b3c4d.dll`, see [Updating](#updating)), then the runners, which load the DLL by that name, then the settings app, which copies them all next to `MoveToDesktop.exe`. Building the solution in Visual Studio without build.ps1 uses the plain names `hook.x86.dll` and `hook.x64.dll`, which is fine for development. In VS Code, the C/C++ and C# extensions help with editing but aren't needed to build.
 
 The app icon is drawn by [tools/make-icon.ps1](tools/make-icon.ps1), which writes `MoveToDesktop\Resources\icon.ico`.
 
@@ -99,6 +107,7 @@ Changelog
 1.7:
 * Windows 11 24H2 and later (tested on 26H2, build 26300)
 * Fix web browsers, File Explorer and other apps slowing down while MoveToDesktop runs. The hook used to see every message of every app, and in apps that refuse to load it (such as Firefox) or can't read it (sandboxed processes), Windows tried to load it again for each message. It now starts only for the windows you use.
+* Each build's hook DLLs have their own file names, so updating MoveToDesktop while other programs still hold the old DLL no longer crashes them
 * MoveToDesktop no longer copies its runners and hook into `%TEMP%`. It runs them from its own folder, so they can't be swapped by other programs while it runs as administrator.
 * Fix apps hanging when they exit after the menu was used
 * Fix **Move To** doing nothing in some apps, such as File Explorer and Notepad

@@ -121,7 +121,12 @@
   </ItemGroup>
   <ItemGroup />
   <!-- The runners and hook DLLs are shipped next to MoveToDesktop.exe (not embedded and
-       extracted to %TEMP% at runtime). Build Hook and MoveToDesktopRunner for Win32 and x64 first. -->
+       extracted to %TEMP% at runtime). Build Hook and MoveToDesktopRunner for Win32 and x64 first.
+       build.ps1 names the hook DLLs after their content and passes the names it gave the runners. -->
+  <PropertyGroup>
+    <HookX64Name Condition="'$(HookX64Name)' == ''">hook.x64.dll</HookX64Name>
+    <HookX86Name Condition="'$(HookX86Name)' == ''">hook.x86.dll</HookX86Name>
+  </PropertyGroup>
   <ItemGroup>
     <None Include="..\MoveToDesktopRunner\MoveToDesktopRunner.x64.exe">
       <Link>MoveToDesktop.x64.exe</Link>
@@ -132,11 +137,11 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="..\Hook\hook.x64.dll">
-      <Link>hook.x64.dll</Link>
+      <Link>$(HookX64Name)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="..\Hook\hook.x86.dll">
-      <Link>hook.x86.dll</Link>
+      <Link>$(HookX86Name)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

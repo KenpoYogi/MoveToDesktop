@@ -33,11 +33,21 @@
 #ifdef _WIN64
 #define MUTEX_NAME TEXT("{92B297B9-7430-4BB0-B77B-EB6D36DCF8F2}")
 #define TITLE "MoveToDesktop x64"
-#define HOOK_DLL "hook.x64.dll"
+#define HOOK_DLL_DEFAULT "hook.x64.dll"
 #else
 #define MUTEX_NAME TEXT("{4EF85FA7-55CB-4BD9-AD73-15EDA3BB149C}")
 #define TITLE "MoveToDesktop"
-#define HOOK_DLL "hook.x86.dll"
+#define HOOK_DLL_DEFAULT "hook.x86.dll"
+#endif
+
+// build.ps1 names each build's hook DLL after its content, such as hook.x64.1a2b3c4d.dll, and passes the
+// name in HOOK_DLL_NAME. Programs can keep a hook DLL loaded after MoveToDesktop exits, and Windows gives
+// such a program its old copy when a hook asks for the same path again: a new build under the old name
+// would run its code at the wrong places in the old DLL and crash the program.
+#ifdef HOOK_DLL_NAME
+#define HOOK_DLL HOOK_DLL_NAME
+#else
+#define HOOK_DLL HOOK_DLL_DEFAULT
 #endif
 
 // After UnhookWindowsHookEx, Windows unloads the hook DLL from a program only when one of its
