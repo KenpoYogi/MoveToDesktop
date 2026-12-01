@@ -6,6 +6,7 @@
         xmlns:local="clr-namespace:MoveToDesktop"
         mc:Ignorable="d"
         Title="{Binding Title}"
+        Icon="Resources/icon.ico"
 		Height="375"
 		Width="410" ResizeMode="CanMinimize"
 		>
