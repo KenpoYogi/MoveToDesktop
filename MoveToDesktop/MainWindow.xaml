@@ -7,7 +7,7 @@
         mc:Ignorable="d"
         Title="{Binding Title}"
         Icon="Resources/icon.ico"
-		Height="375"
+		Height="460"
 		Width="410" ResizeMode="CanMinimize"
 		>
 	<Window.Resources>
@@ -115,6 +115,33 @@
 					</ComboBox.GroupStyle>
 				</ComboBox>
 			</StackPanel>
+			<Label>Hotkey Cycle Desktops</Label>
+			<StackPanel Orientation="Horizontal" Margin="20,0,0,0">
+				<ComboBox ItemsSource="{Binding Keys}" SelectedIndex="{Binding HotKeyCycle1}">
+					<ComboBox.GroupStyle>
+						<StaticResource ResourceKey="ComboBoxGroupStyle"></StaticResource>
+					</ComboBox.GroupStyle>
+				</ComboBox>
+				<TextBlock Margin="5,0">+</TextBlock>
+				<ComboBox ItemsSource="{Binding Keys}" SelectedIndex="{Binding HotKeyCycle2}">
+					<ComboBox.GroupStyle>
+						<StaticResource ResourceKey="ComboBoxGroupStyle"></StaticResource>
+					</ComboBox.GroupStyle>
+				</ComboBox>
+				<TextBlock Margin="5,0">+</TextBlock>
+				<ComboBox ItemsSource="{Binding Keys}" SelectedIndex="{Binding HotKeyCycle3}">
+					<ComboBox.GroupStyle>
+						<StaticResource ResourceKey="ComboBoxGroupStyle"></StaticResource>
+					</ComboBox.GroupStyle>
+				</ComboBox>
+				<TextBlock Margin="5,0">+</TextBlock>
+				<ComboBox ItemsSource="{Binding Keys}" SelectedIndex="{Binding HotKeyCycle4}">
+					<ComboBox.GroupStyle>
+						<StaticResource ResourceKey="ComboBoxGroupStyle"></StaticResource>
+					</ComboBox.GroupStyle>
+				</ComboBox>
+			</StackPanel>
+			<TextBlock Style="{StaticResource Description}">Like Alt+Tab for desktops: hold the modifiers and press the key again to go further back. Add Shift to go the other way.</TextBlock>
 			<CheckBox IsChecked="{Binding SwitchDesktopAfterMove}">Switch desktop after move</CheckBox>
 			<TextBlock Style="{StaticResource Description}">Switch to the desktop where the window was moved</TextBlock>
 			<CheckBox IsChecked="{Binding CreateNewDesktopOnMove}">Create new desktops on move</CheckBox>

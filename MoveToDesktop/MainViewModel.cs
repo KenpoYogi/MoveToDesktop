@@ -210,7 +210,8 @@ namespace MoveToDesktop
 			System.Action refresh = () =>
 			{
 				foreach (var name in new[] { nameof(HotKeyLeft1), nameof(HotKeyLeft2), nameof(HotKeyLeft3), nameof(HotKeyLeft4),
-					nameof(HotKeyRight1), nameof(HotKeyRight2), nameof(HotKeyRight3), nameof(HotKeyRight4) })
+					nameof(HotKeyRight1), nameof(HotKeyRight2), nameof(HotKeyRight3), nameof(HotKeyRight4),
+					nameof(HotKeyCycle1), nameof(HotKeyCycle2), nameof(HotKeyCycle3), nameof(HotKeyCycle4) })
 				{
 					OnPropertyChanged(name);
 				}
@@ -295,6 +296,30 @@ namespace MoveToDesktop
 				return ExtractKey(Settings.MoveRight, 3);
 			}
 			set { Settings.MoveRight = BuildKey(Settings.MoveRight, value, 3); RefreshHotKeys(); }
+		}
+
+		public int HotKeyCycle1
+		{
+			get { return ExtractKey(Settings.CycleDesktops, 0); }
+			set { Settings.CycleDesktops = BuildKey(Settings.CycleDesktops, value, 0); RefreshHotKeys(); }
+		}
+
+		public int HotKeyCycle2
+		{
+			get { return ExtractKey(Settings.CycleDesktops, 1); }
+			set { Settings.CycleDesktops = BuildKey(Settings.CycleDesktops, value, 1); RefreshHotKeys(); }
+		}
+
+		public int HotKeyCycle3
+		{
+			get { return ExtractKey(Settings.CycleDesktops, 2); }
+			set { Settings.CycleDesktops = BuildKey(Settings.CycleDesktops, value, 2); RefreshHotKeys(); }
+		}
+
+		public int HotKeyCycle4
+		{
+			get { return ExtractKey(Settings.CycleDesktops, 3); }
+			set { Settings.CycleDesktops = BuildKey(Settings.CycleDesktops, value, 3); RefreshHotKeys(); }
 		}
 
 		public ICommand RestartRunnerCommand { get; internal set; } = new RelayCommand(o =>

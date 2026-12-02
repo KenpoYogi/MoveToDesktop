@@ -163,6 +163,7 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="DesktopCycler.cpp" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -170,6 +171,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\shared.h" />
+    <ClInclude Include="DesktopCycler.h" />
     <ClInclude Include="KeyMapping.h" />
     <ClInclude Include="resource.h" />
   </ItemGroup>

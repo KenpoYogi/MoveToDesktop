@@ -110,6 +110,25 @@ namespace MoveToDesktop
 			}
 			set { WritePrivateProfileString("HotKeys", "MoveRight", value, _configFile); }
 		}
+
+		private static readonly string _cycleDesktops = "CTRL+TAB";
+
+		// Switches between desktops like Alt+Tab switches between windows.
+		public static string CycleDesktops
+		{
+			get
+			{
+				if (!File.Exists(_configFile))
+				{
+					return _cycleDesktops;
+				}
+				// The default if the entry is missing; "" (no hotkey) if it is empty, as in the runner.
+				StringBuilder result = new StringBuilder(128);
+				GetPrivateProfileString("HotKeys", "CycleDesktops", _cycleDesktops, result, 128, _configFile);
+				return result.ToString();
+			}
+			set { WritePrivateProfileString("HotKeys", "CycleDesktops", value, _configFile); }
+		}
 		#endregion
 
 		#region Advanced Settings

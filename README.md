@@ -12,6 +12,9 @@ Usage
 =====
 * Right-click a window's title bar, choose **Move To**, then a desktop or **New Desktop**. <kbd>Alt</kbd>+<kbd>Space</kbd> opens the same menu. The current desktop has a check mark.
 * <kbd>Win</kbd>+<kbd>Alt</kbd>+<kbd>Left</kbd> or <kbd>Right</kbd> moves the active window to the desktop on its left or right. You can choose other keys in the [settings](#settings).
+* <kbd>Ctrl</kbd>+<kbd>Tab</kbd> switches desktops the way <kbd>Alt</kbd>+<kbd>Tab</kbd> switches windows. Press it once to go back to the desktop you used last. Keep <kbd>Ctrl</kbd> held and press <kbd>Tab</kbd> again to go further back through the desktops you used recently, and let go of <kbd>Ctrl</kbd> on the one you want. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> goes the other way. The window you used last on that desktop gets the focus.
+
+While MoveToDesktop runs, <kbd>Ctrl</kbd>+<kbd>Tab</kbd> and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> no longer reach other apps, so they don't switch tabs in web browsers or editors. If you need them there, choose other keys under **Hotkey Cycle Desktops** in the [settings](#settings), or **None** to turn it off.
 
 Apps that draw their own title bar, such as web browsers, may show their own menu when you right-click it. Try <kbd>Alt</kbd>+<kbd>Space</kbd> in those.
 
@@ -50,6 +53,7 @@ Settings
 <p align="center"><img src="docs/images/settings.png" width="464" alt="The MoveToDesktop settings window with the default settings"></p>
 
 * **Hotkey Left** / **Hotkey Right**: up to three modifiers (WIN, CTRL, ALT, SHIFT) and a key, picked in any order. If Windows or another program already uses a hotkey, MoveToDesktop tells you and keeps running without it.
+* **Hotkey Cycle Desktops**: the keys that switch desktops like Alt+Tab (<kbd>Ctrl</kbd>+<kbd>Tab</kbd> by default, see [Usage](#usage)). Holding its modifiers keeps the round going. The same keys with <kbd>Shift</kbd> go the other way.
 * **Switch desktop after move**: go to the desktop the window was moved to.
 * **Create new desktops on move**: pressing the Hotkey Right keys on the last desktop creates a new desktop for the window.
 * **Remove empty Desktops**: remove the desktop a window was moved away from when no windows are left on it.
@@ -75,6 +79,8 @@ flowchart LR
 ```
 
 Each runner installs a global hook that Windows calls only for rare events, such as a window being activated. Windows then loads the hook DLL into that app, and the hook starts watching the messages of the thread that owns the window. It adds **Move To** to the window menu when the menu opens, and moves the window when you pick a desktop or press a hotkey, using Windows' internal virtual desktop interfaces. Other apps' messages aren't watched, so they aren't slowed down. When MoveToDesktop exits, the runners remove their hooks and get the apps to unload the DLL.
+
+**Hotkey Cycle Desktops** doesn't need the hook. `MoveToDesktop.x86.exe` switches the desktops itself through the same Windows interfaces, then focuses the front window of the new desktop. To know which desktops you used recently, it asks Windows to tell it when another window becomes active, which doesn't load anything into other apps.
 
 Troubleshooting
 ===============
@@ -106,6 +112,7 @@ Changelog
 =========
 1.7:
 * Windows 11 24H2 and later (tested on 26H2, build 26300)
+* New hotkey to switch desktops like Alt+Tab switches windows, <kbd>Ctrl</kbd>+<kbd>Tab</kbd> by default
 * Fix web browsers, File Explorer and other apps slowing down while MoveToDesktop runs. The hook used to see every message of every app, and in apps that refuse to load it (such as Firefox) or can't read it (sandboxed processes), Windows tried to load it again for each message. It now starts only for the windows you use.
 * Each build's hook DLLs have their own file names, so updating MoveToDesktop while other programs still hold the old DLL no longer crashes them
 * MoveToDesktop no longer copies its runners and hook into `%TEMP%`. It runs them from its own folder, so they can't be swapped by other programs while it runs as administrator.

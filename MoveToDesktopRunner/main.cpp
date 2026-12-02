@@ -26,6 +26,7 @@
 #include <stdio.h>
 #include <VersionHelpers.h>
 #include "KeyMapping.h"
+#include "DesktopCycler.h"
 #include "../shared.h"
 #include <ShellAPI.h>
 #include <TlHelp32.h>
@@ -49,6 +50,10 @@
 #else
 #define HOOK_DLL HOOK_DLL_DEFAULT
 #endif
+
+// IDs of the hotkeys the runner handles itself (the others are hook commands, see shared.h).
+#define HOTKEY_CYCLE_DESKTOPS 1
+#define HOTKEY_CYCLE_DESKTOPS_BACK 2 // the same hotkey with Shift
 
 // After UnhookWindowsHookEx, Windows unloads the hook DLL from a program only when one of its
 // threads next handles a message, so idle programs can keep it (and the install folder) locked
@@ -186,8 +191,7 @@ static void ShowHotKeyWarning(const char *errors)
 	sprintf_s(message, sizeof(message),
 		"MoveToDesktop can't use these hotkeys:\n\n%s\n"
 		"Everything else works as usual, including the Move To menu when you right-click a title bar.\n\n"
-		"To use the hotkeys, choose other keys under Hotkey Left / Hotkey Right in the MoveToDesktop settings "
-		"window and click Apply.", errors);
+		"To use the hotkeys, choose other keys for them in the MoveToDesktop settings window and click Apply.", errors);
 	char *text = _strdup(message);
 	HANDLE thread = (text != NULL) ? CreateThread(NULL, 0, HotKeyWarningThread, text, 0, NULL) : NULL;
 	if (thread != NULL)
@@ -326,6 +330,34 @@ INT WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, IN
 					}
 				}
 
+				// Switching desktops like Alt+Tab switches windows. The runner does it itself; the
+				// hook isn't involved.
+				BOOL bGotCycleHotKey = FALSE;
+				BOOL bGotCycleBackHotKey = FALSE;
+				TCHAR CycleKey[MAX_HOTKEY_SIZE] = { 0 };
+				INT CycleKeySize = GetPrivateProfileString("HotKeys", "CycleDesktops", "CTRL+TAB", CycleKey, MAX_HOTKEY_SIZE, iniFile);
+				INT CycleKeyModifiers = 0;
+				INT CycleKeyCode = 0;
+				if (GetHotKey(CycleKey, CycleKeySize, &CycleKeyModifiers, &CycleKeyCode))
+				{
+					Log("Ini: CycleDesktops Modifiers=%d, Key=%d", CycleKeyModifiers, CycleKeyCode);
+					bGotCycleHotKey = RegisterHotKey(NULL, HOTKEY_CYCLE_DESKTOPS, CycleKeyModifiers | MOD_NOREPEAT, CycleKeyCode);
+					if (!bGotCycleHotKey)
+					{
+						AppendHotKeyError(hotKeyErrors, sizeof(hotKeyErrors), "Cycle desktops", CycleKey, GetLastError());
+					}
+					// With Shift it goes the other way, like Alt+Shift+Tab. Optional, so no warning
+					// if another program has it.
+					else if ((CycleKeyModifiers & MOD_SHIFT) == 0)
+					{
+						bGotCycleBackHotKey = RegisterHotKey(NULL, HOTKEY_CYCLE_DESKTOPS_BACK, CycleKeyModifiers | MOD_SHIFT | MOD_NOREPEAT, CycleKeyCode);
+					}
+					if (bGotCycleHotKey)
+					{
+						DesktopCyclerStart();
+					}
+				}
+
 				if (hotKeyErrors[0] != '\0')
 				{
 					ShowHotKeyWarning(hotKeyErrors);
@@ -350,6 +382,12 @@ INT WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, IN
 						{
 							PostCommandToForegroundWindow(msg.wParam);
 						}
+						#ifndef _WIN64
+						else if (msg.wParam == HOTKEY_CYCLE_DESKTOPS || msg.wParam == HOTKEY_CYCLE_DESKTOPS_BACK)
+						{
+							DesktopCyclerStep(msg.wParam == HOTKEY_CYCLE_DESKTOPS_BACK, CycleKeyModifiers);
+						}
+						#endif
 					}
 					TranslateMessage(&msg);
 					DispatchMessage(&msg);
@@ -364,6 +402,11 @@ INT WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, IN
 					UnregisterHotKey(NULL, MOVETOMENU_LEFT);
 				if (bGotRightHotKey)
 					UnregisterHotKey(NULL, MOVETOMENU_RIGHT);
+				if (bGotCycleHotKey)
+					UnregisterHotKey(NULL, HOTKEY_CYCLE_DESKTOPS);
+				if (bGotCycleBackHotKey)
+					UnregisterHotKey(NULL, HOTKEY_CYCLE_DESKTOPS_BACK);
+				DesktopCyclerStop();
 			#endif
 		}
 		catch (char *buffer)
